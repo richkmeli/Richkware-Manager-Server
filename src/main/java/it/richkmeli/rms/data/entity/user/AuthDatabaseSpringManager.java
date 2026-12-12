@@ -61,7 +61,7 @@ public class AuthDatabaseSpringManager implements AuthDatabaseModel {
         try {
             userRepository.save(new User(
                     user.getEmail(),
-                    Crypto.hashPassword(user.getPassword(), false),
+                    Crypto.hashPassword(user.getPassword()),
                     user.getAdmin()));
             return true;
         } catch (ModelException e) {
@@ -73,7 +73,7 @@ public class AuthDatabaseSpringManager implements AuthDatabaseModel {
         try {
             return userRepository.save(new User(
                     user.getEmail(),
-                    Crypto.hashPassword(user.getPassword(), false),
+                    Crypto.hashPassword(user.getPassword()),
                     user.getAdmin()));
         } catch (ModelException e) {
             throw new AuthDatabaseException(e);
@@ -100,7 +100,7 @@ public class AuthDatabaseSpringManager implements AuthDatabaseModel {
         Optional<User> user = userRepository.findById(email);
         if (user.isPresent()) {
             User user1 = user.get();
-            user1.setPassword(Crypto.hashPassword(password, false));
+            user1.setPassword(Crypto.hashPassword(password));
             userRepository.save(user1);
             return true;
         } else {
@@ -125,7 +125,14 @@ public class AuthDatabaseSpringManager implements AuthDatabaseModel {
     public boolean checkPassword(String email, String password) throws AuthDatabaseException, ModelException {
         User user = userRepository.findUserByEmail(email);
         if (user != null) {
-            return Crypto.verifyPassword(user.getPassword(), password);
+            // password is the plaintext password received over a secure channel;
+            // legacy stored hashes are verified and lazily migrated to PBKDF2
+            boolean matches = Crypto.verifyPassword(password, user.getPassword());
+            if (matches && Crypto.passwordNeedsRehash(user.getPassword())) {
+                user.setPassword(Crypto.hashPassword(password));
+                userRepository.save(user);
+            }
+            return matches;
         } else {
             return false;
         }
