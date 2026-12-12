@@ -125,8 +125,7 @@ public class AuthDatabaseSpringManager implements AuthDatabaseModel {
     public boolean checkPassword(String email, String password) throws AuthDatabaseException, ModelException {
         User user = userRepository.findUserByEmail(email);
         if (user != null) {
-            Crypto.verifyPassword(user.getPassword(), password);
-            return true;
+            return Crypto.verifyPassword(user.getPassword(), password);
         } else {
             return false;
         }
